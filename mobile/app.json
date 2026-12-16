@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "CHIFAA",
+    "slug": "chifaa-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "platforms": [
+      "android",
+      "ios",
+      "web"
+    ],
+    "android": {
+      "package": "tn.chifaa.studentapp"
+    },
+    "plugins": [
+      "expo-status-bar"
+    ]
+  }
+}

@@ -1,0 +1,67 @@
+openapi: 3.0.3
+info:
+  title: CHIFAA Mobile & Back-office API
+  version: 1.0.0
+  description: REST API for the CHIFAA student project (Privacy-by-Design breast cancer companion app).
+servers:
+  - url: http://localhost:4000/api
+paths:
+  /auth/register:
+    post:
+      summary: Register new user (18+ check, separate consents, encrypted phone, UUID)
+  /auth/login-sms:
+    post:
+      summary: Login via phone number and simulated SMS code (123456)
+  /auth/staff/login:
+    post:
+      summary: Back-office staff authentication (bcrypt + RBAC JWT)
+  /profile:
+    get:
+      summary: Get pseudonymized user profile (M2)
+    put:
+      summary: Update user profile (M2)
+  /health/profile:
+    get:
+      summary: Get user health journey (M3 - requires active Health data consent)
+    put:
+      summary: Save user health journey (M3 - requires active Health data consent)
+  /health/checkins:
+    get:
+      summary: List side-effect check-ins (M3)
+    post:
+      summary: Record a new side-effect check-in (M3)
+  /kb:
+    get:
+      summary: Search clinically approved, non-expired KB articles (M4)
+  /chat/message:
+    post:
+      summary: Send message to companion (M5 - KB search, medical limits, distress detection)
+  /chat/feedback:
+    post:
+      summary: Rate AI response from 1 to 5 (M5)
+  /organisations:
+    get:
+      summary: Search support services directory by governorate & type (M6)
+  /mydata/consents:
+    get:
+      summary: List user consents (M7)
+  /mydata/export:
+    get:
+      summary: Export personal data as JSON or CSV (M7)
+  /mydata/delete-request:
+    post:
+      summary: Submit account deletion request (M7)
+  /backoffice/kb:
+    get:
+      summary: List all KB items (B2)
+    post:
+      summary: Create Draft KB item (B2)
+  /backoffice/safety:
+    get:
+      summary: View safety events queue sorted by severity (B3)
+  /backoffice/organisations:
+    get:
+      summary: Manage services directory with >12m staleness alert (B4)
+  /backoffice/dashboard:
+    get:
+      summary: Anonymized KPI dashboard with k-anonymity (<5 masked) (B7)

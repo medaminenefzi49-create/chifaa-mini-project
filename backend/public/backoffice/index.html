@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CHIFAA — Back-office Équipe</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; background: #f5f7fb; color: #1f2937; }
+    header { background: #831843; color: white; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; }
+    .container { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+    .card { background: white; border-radius: 10px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 20px; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    button { background: #9d174d; color: white; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    button.secondary { background: #e5e7eb; color: #1f2937; }
+    button.small { padding: 4px 10px; font-size: 12px; }
+    input, select, textarea { padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; width: 100%; box-sizing: border-box; margin-bottom: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e5e7eb; }
+    th { background: #f9fafb; }
+    .badge { padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: 600; }
+    .badge-red { background: #fee2e2; color: #991b1b; }
+    .badge-green { background: #dcfce7; color: #166534; }
+    .badge-yellow { background: #fef3c7; color: #92400e; }
+    .hidden { display: none; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+    .kpi { background: #fdf2f8; padding: 16px; border-radius: 8px; border: 1px solid #fbcfe8; }
+    .kpi h3 { margin: 0 0 6px; font-size: 13px; color: #831843; }
+    .kpi p { margin: 0; font-size: 24px; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <header>
+    <div><strong>CHIFAA</strong> — Back-office Équipe (B1–B7)</div>
+    <div id="staffInfo"></div>
+  </header>
+
+  <div class="container">
+    <!-- B1: Login -->
+    <div id="loginCard" class="card" style="max-width: 420px; margin: 40px auto;">
+      <h2>Connexion Équipe (B1)</h2>
+      <p style="font-size:13px;color:#6b7280;">Comptes démo (mdp: <code>Chifaa2026!</code>) :<br/>
+      <code>admin@chifaa.demo</code>, <code>clinician@chifaa.demo</code>, <code>safety@chifaa.demo</code>, <code>content@chifaa.demo</code>, <code>data@chifaa.demo</code></p>
+      <input id="loginEmail" placeholder="Email staff" value="admin@chifaa.demo" />
+      <input id="loginPassword" type="password" placeholder="Mot de passe" value="Chifaa2026!" />
+      <button onclick="staffLogin()">Se connecter</button>
+      <p id="loginErr" style="color:#b91c1c;font-size:13px;"></p>
+    </div>
+
+    <!-- Main App -->
+    <div id="appArea" class="hidden">
+      <div class="tabs">
+        <button onclick="showTab('dashboard')">Tableau de bord (B7)</button>
+        <button onclick="showTab('kb')">Validation Contenus (B2)</button>
+        <button onclick="showTab('safety')">File Sécurité (B3)</button>
+        <button onclick="showTab('orgs')">Annuaire (B4)</button>
+        <button onclick="showTab('requests')">Demandes RGPD (B5)</button>
+        <button onclick="showTab('logs')">Journal d'accès (B6)</button>
+        <button class="secondary" onclick="logout()">Déconnexion</button>
+      </div>
+      <div id="tabContent" class="card">Sélectionnez un onglet ci-dessus.</div>
+    </div>
+  </div>
+
+  <script>
+    let token = localStorage.getItem('chifaa_staff_token') || '';
+    let staff = JSON.parse(localStorage.getItem('chifaa_staff_user') || 'null');
+
+    async function api(path, options = {}) {
+      const res = await fetch('/api' + path, {
+        ...options,
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token, ...(options.headers || {}) },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Erreur API');
+      return data;
+    }
+
+    async function staffLogin() {
+      try {
+        const res = await fetch('/api/auth/staff/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ login: loginEmail.value, password: loginPassword.value }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        token = data.token;
+        staff = data.staff;
+        localStorage.setItem('chifaa_staff_token', token);
+        localStorage.setItem('chifaa_staff_user', JSON.stringify(staff));
+        initApp();
+      } catch (e) {
+        loginErr.textContent = e.message;
+      }
+    }
+
+    function logout() {
+      localStorage.removeItem('chifaa_staff_token');
+      localStorage.removeItem('chifaa_staff_user');
+      location.reload();
+    }
+
+    function initApp() {
+      if (!token || !staff) return;
+      loginCard.classList.add('hidden');
+      appArea.classList.remove('hidden');
+      staffInfo.textContent = `${staff.login} (${staff.role})`;
+      showTab('dashboard');
+    }
+
+    async function showTab(tab) {
+      tabContent.innerHTML = 'Chargement...';
+      try {
+        if (tab === 'dashboard') {
+          const d = await api('/backoffice/dashboard');
+          tabContent.innerHTML = `
+            <h2>Tableau de bord anonymisé (B7 — groupes &lt; 5 masqués)</h2>
+            <div class="grid">
+              <div class="kpi"><h3>Utilisatrices actives</h3><p>${d.active_users}</p></div>
+              <div class="kpi"><h3>Note moyenne</h3><p>${d.average_feedback || 'N/A'} / 5</p></div>
+            </div>
+            <h3>Événements de sécurité par statut</h3>
+            <ul>${d.safety_events_by_status.map(r => `<li><strong>${r.event_status}:</strong> ${r.count}</li>`).join('')}</ul>
+            <h3>Sujets les plus demandés</h3>
+            <ul>${d.top_topics.map(r => `<li><strong>${r.topic_tag}:</strong> ${r.count}</li>`).join('')}</ul>`;
+        } else if (tab === 'kb') {
+          const items = await api('/backoffice/kb');
+          tabContent.innerHTML = `
+            <h2>Validation des contenus médicaux (B2)</h2>
+            <table>
+              <tr><th>ID</th><th>Titre</th><th>Langue</th><th>Statut</th><th>Action</th></tr>
+              ${items.slice(0, 20).map(i => `
+                <tr>
+                  <td>${i.content_id}</td>
+                  <td>${i.title}</td>
+                  <td>${i.language}</td>
+                  <td><span class="badge ${i.approval_status === 'Clinically approved' ? 'badge-green' : 'badge-yellow'}">${i.approval_status}</span></td>
+                  <td>
+                    <button class="small" onclick="reviewKb('${i.content_id}', 'Clinically approved')">Approuver</button>
+                    <button class="small secondary" onclick="reviewKb('${i.content_id}', 'Retired')">Retirer</button>
+                  </td>
+                </tr>`).join('')}
+            </table>`;
+        } else if (tab === 'safety') {
+          const events = await api('/backoffice/safety');
+          tabContent.innerHTML = `
+            <h2>File des événements de sécurité (B3)</h2>
+            <table>
+              <tr><th>Gravité</th><th>Déclencheur</th><th>Statut</th><th>Délai (h)</th><th>Action</th></tr>
+              ${events.map(e => `
+                <tr>
+                  <td><span class="badge badge-red">${e.severity}</span></td>
+                  <td>${e.trigger_type}</td>
+                  <td>${e.event_status}</td>
+                  <td>${e.resolution_hours ?? '-'}</td>
+                  <td><button class="small" onclick="resolveSafety('${e.event_id}')">Marquer résolu</button></td>
+                </tr>`).join('')}
+            </table>`;
+        } else if (tab === 'orgs') {
+          const orgs = await api('/backoffice/organisations');
+          tabContent.innerHTML = `
+            <h2>Annuaire des services (B4 — alerte &gt; 12 mois)</h2>
+            <table>
+              <tr><th>ID</th><th>Nom</th><th>Type</th><th>Gouv.</th><th>Vérifié le</th><th>Alerte</th></tr>
+              ${orgs.map(o => `
+                <tr>
+                  <td>${o.org_id}</td><td>${o.org_name}</td><td>${o.service_type}</td><td>${o.governorate}</td><td>${o.verified_date.slice(0,10)}</td>
+                  <td>${o.needs_reverification ? '<span class="badge badge-red">&gt; 12 mois !</span>' : '<span class="badge badge-green">À jour</span>'}</td>
+                </tr>`).join('')}
+            </table>`;
+        } else if (tab === 'requests') {
+          const reqs = await api('/backoffice/requests');
+          tabContent.innerHTML = `
+            <h2>Demandes utilisatrices (B5)</h2>
+            <table>
+              <tr><th>ID</th><th>Type</th><th>Reçue le</th><th>Statut / Suite</th><th>Action</th></tr>
+              ${reqs.map(r => `
+                <tr>
+                  <td>${r.request_id}</td><td>${r.record_type}</td><td>${r.received_at.slice(0,10)}</td><td>${r.outcome || ''}</td>
+                  <td>${!r.closed_at && r.record_type === 'Deletion request' ? `<button class="small" onclick="execDelete('${r.request_id}')">Exécuter suppression</button>` : 'Clos'}</td>
+                </tr>`).join('')}
+            </table>`;
+        } else if (tab === 'logs') {
+          const logs = await api('/backoffice/access-log');
+          tabContent.innerHTML = `
+            <h2>Journal d'accès immuable (B6 — ajout seul)</h2>
+            <table>
+              <tr><th>Date</th><th>Staff</th><th>Table</th><th>Action</th><th>Motif</th></tr>
+              ${logs.map(l => `<tr><td>${l.accessed_at}</td><td>${l.staff_id}</td><td>${l.table_name}</td><td>${l.action}</td><td>${l.purpose}</td></tr>`).join('')}
+            </table>`;
+        }
+      } catch (e) {
+        tabContent.innerHTML = `<p style="color:#b91c1c;"><strong>Accès refusé ou erreur :</strong> ${e.message}</p>`;
+      }
+    }
+
+    async function reviewKb(id, status) {
+      await api(`/backoffice/kb/${id}/review`, { method: 'PATCH', body: JSON.stringify({ approval_status: status }) });
+      showTab('kb');
+    }
+    async function resolveSafety(id) {
+      await api(`/backoffice/safety/${id}`, { method: 'PATCH', body: JSON.stringify({ event_status: 'Resolved', action_taken: 'Human contacted' }) });
+      showTab('safety');
+    }
+    async function execDelete(id) {
+      await api(`/backoffice/requests/${id}/execute-deletion`, { method: 'POST' });
+      showTab('requests');
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
